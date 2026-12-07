@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/meal.dart';
 import '../models/pantry_item.dart';
+import '../models/shopping_item.dart';
 
 class DayTotals {
   const DayTotals(this.calories, this.protein, this.carbs, this.fat, this.cost);
@@ -31,6 +32,8 @@ class MealStore extends ChangeNotifier {
   final double fatGoal;
   final List<Meal> _meals = [];
   final List<PantryItem> _pantry = [];
+  final List<ShoppingItem> _shopping = [];
+  int _itemsBought = 0;
   int _nextId = 1;
 
   List<Meal> mealsOn(DateTime day) {
@@ -105,6 +108,94 @@ class MealStore extends ChangeNotifier {
     return 'Good evening';
   }
 
+  static const xpPerMeal = 10;
+  static const xpPerBudgetDay = 15;
+  static const xpPerItemBought = 5;
+  static const xpPerLevel = 150;
+
+  List<DateTime> get _loggedDays =>
+      _meals.map((m) => DateUtils.dateOnly(m.eatenAt)).toSet().toList()..sort();
+
+  int get mealsLogged => _meals.length;
+
+  int get daysUnderBudget =>
+      _loggedDays.where((d) => totalsOn(d).cost <= dailyBudget).length;
+
+  int get proteinGoalDays =>
+      _loggedDays.where((d) => totalsOn(d).protein >= proteinGoal).length;
+
+  int get xpFromMeals => mealsLogged * xpPerMeal;
+  int get xpFromBudget => daysUnderBudget * xpPerBudgetDay;
+  int get xpFromShopping => _itemsBought * xpPerItemBought;
+
+  int get totalXp => xpFromMeals + xpFromBudget + xpFromShopping;
+
+  int get level => totalXp ~/ xpPerLevel + 1;
+  int get xpIntoLevel => totalXp % xpPerLevel;
+  int get xpToNextLevel => xpPerLevel - xpIntoLevel;
+
+  String get levelTitle {
+    const titles = [
+      'Rookie Logger',
+      'Meal Tracker',
+      'Budget Cook',
+      'Pantry Pro',
+      'Nutrition Boss',
+    ];
+    return titles[(level - 1).clamp(0, titles.length - 1)];
+  }
+
+  List<AchievementBadge> get badges => [
+    AchievementBadge(
+      'First bite',
+      'Log your first meal',
+      Icons.restaurant,
+      mealsLogged >= 1,
+    ),
+    AchievementBadge(
+      'On a roll',
+      'Reach a 3-day streak',
+      Icons.local_fire_department,
+      bestStreak >= 3,
+    ),
+    AchievementBadge(
+      'Full week',
+      'Reach a 7-day streak',
+      Icons.calendar_month,
+      bestStreak >= 7,
+    ),
+    AchievementBadge(
+      'Budget boss',
+      '5 days under budget',
+      Icons.savings_outlined,
+      daysUnderBudget >= 5,
+    ),
+    AchievementBadge(
+      'Protein hit',
+      'Hit your protein goal',
+      Icons.fitness_center,
+      proteinGoalDays >= 1,
+    ),
+    AchievementBadge(
+      'Stocked up',
+      'Have 5 pantry items',
+      Icons.kitchen_outlined,
+      _pantry.length >= 5,
+    ),
+    AchievementBadge(
+      'Smart shopper',
+      'Buy 5 shopping items',
+      Icons.shopping_cart_outlined,
+      _itemsBought >= 5,
+    ),
+    AchievementBadge(
+      'Level 5',
+      'Reach level 5',
+      Icons.military_tech_outlined,
+      level >= 5,
+    ),
+  ];
+
   List<PantryItem> get pantry => List.unmodifiable(_pantry);
 
   void addMeal({
@@ -146,13 +237,61 @@ class MealStore extends ChangeNotifier {
   }
 
   void addPantryItem(String name, int quantity) {
-    _pantry.add(PantryItem(id: _nextId++, name: name, quantity: quantity));
+    final index = _pantry.indexWhere(
+      (p) => p.name.toLowerCase() == name.toLowerCase(),
+    );
+    if (index == -1) {
+      _pantry.add(PantryItem(id: _nextId++, name: name, quantity: quantity));
+    } else {
+      final item = _pantry[index];
+      _pantry[index] = PantryItem(
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity + quantity,
+      );
+    }
     notifyListeners();
   }
 
   void removePantryItem(int id) {
     _pantry.removeWhere((p) => p.id == id);
     notifyListeners();
+  }
+
+  List<ShoppingItem> get shoppingList => List.unmodifiable(_shopping);
+
+  int get boughtCount => _shopping.where((s) => s.bought).length;
+
+  int get itemsBought => _itemsBought;
+
+  void addShoppingItem(String name, int quantity) {
+    _shopping.add(ShoppingItem(id: _nextId++, name: name, quantity: quantity));
+    notifyListeners();
+  }
+
+  void toggleBought(int id) {
+    final index = _shopping.indexWhere((s) => s.id == id);
+    if (index == -1) return;
+    _shopping[index] = _shopping[index].copyWith(
+      bought: !_shopping[index].bought,
+    );
+    notifyListeners();
+  }
+
+  void removeShoppingItem(int id) {
+    _shopping.removeWhere((s) => s.id == id);
+    notifyListeners();
+  }
+
+  int moveBoughtToPantry() {
+    final bought = _shopping.where((s) => s.bought).toList();
+    for (final item in bought) {
+      addPantryItem(item.name, item.quantity);
+    }
+    _shopping.removeWhere((s) => s.bought);
+    _itemsBought += bought.length;
+    notifyListeners();
+    return bought.length;
   }
 
   void loadSampleData() {
@@ -222,7 +361,19 @@ class MealStore extends ChangeNotifier {
     addPantryItem('Eggs', 6);
     addPantryItem('Eggplant', 3);
     addPantryItem('Instant noodles', 4);
+    addShoppingItem('Chicken thighs', 1);
+    addShoppingItem('Garlic', 1);
+    addShoppingItem('Bananas', 6);
   }
+}
+
+class AchievementBadge {
+  const AchievementBadge(this.title, this.description, this.icon, this.earned);
+
+  final String title;
+  final String description;
+  final IconData icon;
+  final bool earned;
 }
 
 double totalCost(List<Meal> meals) => meals.fold(0.0, (sum, m) => sum + m.cost);

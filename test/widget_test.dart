@@ -56,4 +56,42 @@ void main() {
     expect(store.currentStreak, 3);
     expect(store.bestStreak, 3);
   });
+
+  test('bought shopping items move to the pantry and earn XP', () {
+    final store = MealStore();
+    store.addPantryItem('Eggs', 6);
+    store.addShoppingItem('Eggs', 12);
+    store.addShoppingItem('Garlic', 1);
+    store.toggleBought(store.shoppingList.first.id);
+    final moved = store.moveBoughtToPantry();
+    expect(moved, 1);
+    expect(store.shoppingList.length, 1);
+    expect(store.pantry.single.quantity, 18);
+    expect(store.xpFromShopping, MealStore.xpPerItemBought);
+  });
+
+  test('XP adds up from meals and budget days and sets the level', () {
+    final store = MealStore(dailyBudget: 100);
+    final now = DateTime.now();
+    for (var d = 0; d < 9; d++) {
+      store.addMeal(
+        name: 'Meal',
+        type: MealType.lunch,
+        eatenAt: now.subtract(Duration(days: d)),
+        cost: 80,
+      );
+    }
+    store.addMeal(
+      name: 'Big dinner',
+      type: MealType.dinner,
+      eatenAt: now,
+      cost: 80,
+    );
+    expect(store.xpFromMeals, 100);
+    expect(store.daysUnderBudget, 8);
+    expect(store.totalXp, 220);
+    expect(store.level, 2);
+    expect(store.xpToNextLevel, 80);
+    expect(store.badges.firstWhere((b) => b.title == 'Full week').earned, true);
+  });
 }
