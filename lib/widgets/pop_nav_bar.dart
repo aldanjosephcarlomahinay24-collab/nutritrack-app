@@ -65,7 +65,7 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? Colors.white : AppColors.ink;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -85,13 +85,16 @@ class _NavButton extends StatelessWidget {
             children: [
               Icon(item.icon, color: color, size: 26),
               const SizedBox(height: 4),
-              Text(
-                item.label.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                  color: selected ? Colors.white : AppColors.muted,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: selected ? Colors.white : AppColors.muted,
+                  ),
                 ),
               ),
             ],

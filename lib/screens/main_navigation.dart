@@ -5,6 +5,7 @@ import '../widgets/pop_nav_bar.dart';
 import 'fuel_screen.dart';
 import 'meal_plan_screen.dart';
 import 'pantry_screen.dart';
+import 'progress_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key, required this.store});
@@ -25,6 +26,7 @@ class _MainNavigationState extends State<MainNavigation> {
       FuelScreen(store: widget.store),
       const MealPlanScreen(),
       PantryScreen(store: widget.store),
+      ProgressScreen(store: widget.store),
     ];
     return Scaffold(
       body: SafeArea(
@@ -38,6 +40,7 @@ class _MainNavigationState extends State<MainNavigation> {
           PopNavItem(Icons.local_fire_department_outlined, 'Fuel'),
           PopNavItem(Icons.calendar_month_outlined, 'Plan'),
           PopNavItem(Icons.kitchen_outlined, 'Pantry'),
+          PopNavItem(Icons.emoji_events_outlined, 'XP'),
         ],
       ),
     );
