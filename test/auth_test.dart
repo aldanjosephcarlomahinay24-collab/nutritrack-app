@@ -24,6 +24,27 @@ void main() {
     expect(profile.firstName, 'Ana');
   });
 
+  test('a guest gets a saved account with no email', () async {
+    final auth = AuthService(MockFirebaseAuth());
+    final db = FakeFirebaseFirestore();
+    final users = UserService(db);
+    final cred = await auth.continueAsGuest();
+    expect(cred.user!.isAnonymous, isTrue);
+    await users.createProfile(uid: cred.user!.uid, name: 'Guest', email: '');
+    final guest = await users.getProfile(cred.user!.uid);
+    expect(guest!.isGuest, isTrue);
+
+    await users.upgradeProfile(
+      cred.user!.uid,
+      name: 'Ana Cruz',
+      email: 'ana@usjr.edu.ph',
+    );
+    final upgraded = await users.getProfile(cred.user!.uid);
+    expect(upgraded!.isGuest, isFalse);
+    expect(upgraded.firstName, 'Ana');
+    expect(upgraded.uid, cred.user!.uid);
+  });
+
   test('meals, pantry and XP are saved under the user', () async {
     final db = FakeFirebaseFirestore();
     await db.collection('users').doc('u1').set({'role': 'student'});
