@@ -14,6 +14,7 @@ class Meal {
   final double protein;
   final double carbs;
   final double fat;
+  final int? plannedId;
 
   const Meal({
     required this.id,
@@ -25,6 +26,7 @@ class Meal {
     this.protein = 0,
     this.carbs = 0,
     this.fat = 0,
+    this.plannedId,
   });
 
   Meal copyWith({
@@ -47,6 +49,7 @@ class Meal {
       protein: protein ?? this.protein,
       carbs: carbs ?? this.carbs,
       fat: fat ?? this.fat,
+      plannedId: plannedId,
     );
   }
 }
