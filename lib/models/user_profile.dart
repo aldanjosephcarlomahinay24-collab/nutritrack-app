@@ -17,6 +17,9 @@ class UserProfile {
 
   String get firstName => fullName.trim().split(' ').first;
 
+  /// A guest account has no email until it is turned into a normal account.
+  bool get isGuest => email.isEmpty;
+
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
     return UserProfile(
       uid: uid,

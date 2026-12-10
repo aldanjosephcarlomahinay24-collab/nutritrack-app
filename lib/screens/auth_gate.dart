@@ -9,7 +9,6 @@ import '../models/user_profile.dart';
 import '../services/app_session.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_sync.dart';
-import '../services/demo_session.dart';
 import '../services/user_service.dart';
 import 'login_screen.dart';
 import 'main_navigation.dart';
@@ -36,11 +35,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  MealStore? demoStore;
-  bool demoSample = true;
-
-  // One listener for the whole app, so leaving the demo never has to wait
-  // for a fresh sign-in check.
+  // One listener for the whole app, so logging out never has to wait for a
+  // fresh sign-in check.
   StreamSubscription<User?>? _sub;
   Timer? _timer;
   User? _user;
@@ -99,36 +95,15 @@ class _AuthGateState extends State<AuthGate> {
   UserService get users => widget.users;
   FirebaseFirestore get db => widget.db;
 
-  void _startDemo(bool sample) {
-    final store = MealStore(userName: 'Guest');
-    if (sample) store.loadSampleData();
-    setState(() {
-      demoSample = sample;
-      demoStore = store;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final demo = demoStore;
-    if (demo != null) {
-      return DemoSession(
-        sample: demoSample,
-        onExit: () => setState(() => demoStore = null),
-        child: Banner(
-          message: 'DEMO',
-          location: BannerLocation.topEnd,
-          child: MainNavigation(store: demo),
-        ),
-      );
-    }
     if (_timedOut) {
       return _CheckFailed(onRetry: _retry, onBack: _backToStart);
     }
     if (!_ready) return const _Loading('Checking your account...');
     final user = _user;
     if (user == null) {
-      return LoginScreen(auth: auth, users: users, onDemo: _startDemo);
+      return LoginScreen(auth: auth, users: users);
     }
     return SignedInApp(
       key: ValueKey(user.uid),
@@ -217,7 +192,9 @@ class _SignedInAppState extends State<SignedInApp> {
     if (p == null) {
       await widget.users.createProfile(
         uid: uid,
-        name: (widget.user.email ?? 'Student').split('@').first,
+        name: widget.user.isAnonymous
+            ? 'Guest'
+            : (widget.user.email ?? 'Student').split('@').first,
         email: widget.user.email ?? '',
       );
       p = await widget.users.getProfile(uid);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../models/user_profile.dart';
 import '../services/app_session.dart';
+import '../services/auth_service.dart';
 import '../utils/validation.dart';
 import '../widgets/section_card.dart';
 
@@ -16,16 +17,26 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  late UserProfile profile = widget.session.profile;
   late final _name = TextEditingController(
-    text: widget.session.profile.fullName,
+    text: profile.isGuest ? '' : profile.fullName,
   );
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool saving = false;
   String? message;
 
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
+  }
+
+  void _changed(UserProfile p) {
+    widget.session.onProfileChanged(p);
+    setState(() => profile = p);
   }
 
   Future<void> _save() async {
@@ -36,17 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     setState(() => saving = true);
-    final old = widget.session.profile;
-    await widget.session.users.updateProfile(old.uid, name: _name.text);
-    widget.session.onProfileChanged(
-      UserProfile(
-        uid: old.uid,
-        fullName: _name.text.trim(),
-        email: old.email,
-        role: old.role,
-        dailyBudget: old.dailyBudget,
-      ),
-    );
+    await widget.session.users.updateProfile(profile.uid, name: _name.text);
+    _changed(_copy(fullName: _name.text.trim()));
     if (mounted) {
       setState(() {
         saving = false;
@@ -55,14 +57,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  String? _accountProblem() {
+    final name = nameError(_name.text, 'name');
+    if (name != null) return name;
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) {
+      return 'Enter a valid email address.';
+    }
+    if (_password.text.length < 8) {
+      return 'Password must contain at least 8 characters.';
+    }
+    return null;
+  }
+
+  Future<void> _createAccount() async {
+    if (saving) return;
+    final problem = _accountProblem();
+    if (problem != null) {
+      setState(() => message = problem);
+      return;
+    }
+    setState(() {
+      saving = true;
+      message = null;
+    });
+    try {
+      await widget.session.auth.upgradeGuest(_email.text, _password.text);
+      await widget.session.users.upgradeProfile(
+        profile.uid,
+        name: _name.text,
+        email: _email.text,
+      );
+      _changed(_copy(fullName: _name.text.trim(), email: _email.text.trim()));
+      _password.clear();
+      if (mounted) {
+        setState(() => message = 'Account created. Your data is kept.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => message = AuthService.messageFor(e));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  UserProfile _copy({String? fullName, String? email}) => UserProfile(
+    uid: profile.uid,
+    fullName: fullName ?? profile.fullName,
+    email: email ?? profile.email,
+    role: profile.role,
+    dailyBudget: profile.dailyBudget,
+  );
+
   Future<void> _logout() async {
+    if (profile.isGuest) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Log out of guest?'),
+          content: const Text(
+            'Your guest data will be lost. Create an account first to keep it.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Log out'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true) return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
     await widget.session.auth.logout();
   }
 
+  Widget _field(
+    String label,
+    TextEditingController c, {
+    bool hide = false,
+    TextInputType? type,
+    String? hint,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Label(label),
+        const SizedBox(height: 8),
+        TextField(
+          controller: c,
+          obscureText: hide,
+          keyboardType: type,
+          decoration: InputDecoration(hintText: hint),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = widget.session.profile;
+    final guest = profile.isGuest;
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -79,14 +177,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
             const ScreenHeader(eyebrow: 'Your account', title: 'Profile'),
             SectionCard(
-              color: AppColors.blueSoft,
+              color: guest ? AppColors.pink : AppColors.blueSoft,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Label('Signed in as'),
                   const SizedBox(height: 6),
                   Text(
-                    p.email,
+                    guest ? 'Guest' : profile.email,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -94,8 +192,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   Pill(
-                    p.role.toUpperCase(),
-                    icon: Icons.lock_outline,
+                    guest ? 'GUEST' : profile.role.toUpperCase(),
+                    icon: guest ? Icons.person_outline : Icons.lock_outline,
                     color: AppColors.ink,
                     textColor: Colors.white,
                   ),
@@ -103,10 +201,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            const Label('Full name'),
-            const SizedBox(height: 8),
-            TextField(controller: _name),
-            const SizedBox(height: 18),
+            if (guest) ...[
+              const Text(
+                'Create an account to keep your data',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 16),
+              _field('Full name', _name, hint: 'Juan Dela Cruz'),
+              _field(
+                'Email',
+                _email,
+                type: TextInputType.emailAddress,
+                hint: 'you@usjr.edu.ph',
+              ),
+              _field(
+                'Password',
+                _password,
+                hide: true,
+                hint: 'At least 8 characters',
+              ),
+            ] else
+              _field('Full name', _name),
             if (message != null) ...[
               Text(
                 message!,
@@ -115,10 +230,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 12),
             ],
             PopButton(
-              label: saving ? 'Saving...' : 'Save profile',
-              icon: Icons.check,
+              label: saving
+                  ? 'Saving...'
+                  : guest
+                  ? 'Create account'
+                  : 'Save profile',
+              icon: guest ? Icons.person_add_alt : Icons.check,
               color: AppColors.blue,
-              onPressed: saving ? null : _save,
+              onPressed: saving ? null : (guest ? _createAccount : _save),
             ),
             const SizedBox(height: 14),
             PopButton(label: 'Log out', icon: Icons.logout, onPressed: _logout),

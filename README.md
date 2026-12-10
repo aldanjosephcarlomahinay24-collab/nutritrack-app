@@ -9,7 +9,9 @@ A food log, meal planner and pantry for college students on a budget. Built with
 3. Run `flutter pub get` in the terminal.
 4. Pick a device, then press **F5**.
 
-The app is connected to the Firebase project **nutritrack-app-adf85** (Email/Password sign-in and Cloud Firestore in Singapore). Register an account to start, or pick "Continue with demo" to try it with sample data. Demo changes are cleared when you exit or reload.
+The app is connected to the Firebase project **nutritrack-app-adf85** (Email/Password and Anonymous sign-in, Cloud Firestore in Singapore). Register an account, or pick **Continue as guest** to start right away, empty or with a sample week.
+
+A guest's data is saved like any account's. To keep it after logging out, open XP → Profile → **Create account**: the guest becomes a normal account with the same data. Logging out as a guest without creating an account loses that data, and the app warns first.
 
 The Firebase settings are in `lib/firebase_options.dart` (Android, Web and Windows). If the security rules change, publish them again with `firebase deploy --only firestore:rules`.
 
@@ -21,7 +23,7 @@ The Firebase settings are in `lib/firebase_options.dart` (Android, Web and Windo
 | Fuel | Food log by day, Protein, Carbs and Fat totals, planned meals not eaten yet, delete with Undo |
 | Plan | Weekly meal plan by day, check a meal to log it, budget per day, budget bar, unplanned meals |
 | Pantry | Quantity, unit, category and expiry, Use soon and Running low, search and category filters, Clear filters, shopping list, move bought items to the pantry |
-| XP | Level, XP bar, badges with progress meters, next badge, profile and log out |
+| XP | Level, XP bar, badges with progress meters, next badge, profile, turning a guest into an account, log out |
 
 XP: 10 per meal, 15 per day under budget, 5 per item moved from the shopping list to the pantry.
 

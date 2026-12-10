@@ -4,10 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
-import 'data/meal_store.dart';
 import 'firebase_options.dart';
 import 'screens/auth_gate.dart';
-import 'screens/main_navigation.dart';
 import 'services/auth_service.dart';
 import 'services/user_service.dart';
 
@@ -25,9 +23,7 @@ Future<void> main() async {
       db: db,
     );
   } catch (_) {
-    home = DemoMode(
-      child: MainNavigation(store: MealStore()..loadSampleData()),
-    );
+    home = const _StartFailed();
   }
   runApp(NutriTrackApp(home: home));
 }
@@ -48,17 +44,22 @@ class NutriTrackApp extends StatelessWidget {
   }
 }
 
-class DemoMode extends StatelessWidget {
-  const DemoMode({super.key, required this.child});
-
-  final Widget child;
+class _StartFailed extends StatelessWidget {
+  const _StartFailed();
 
   @override
   Widget build(BuildContext context) {
-    return Banner(
-      message: 'DEMO',
-      location: BannerLocation.topEnd,
-      child: child,
+    return const Scaffold(
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Text(
+            "NutriTrack couldn't connect. Check your internet and open the app again.",
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
     );
   }
 }

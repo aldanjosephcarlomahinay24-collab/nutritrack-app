@@ -6,16 +6,10 @@ import '../services/user_service.dart';
 import '../widgets/section_card.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({
-    super.key,
-    required this.auth,
-    required this.users,
-    this.onDemo,
-  });
+  const LoginScreen({super.key, required this.auth, required this.users});
 
   final AuthService auth;
   final UserService users;
-  final ValueChanged<bool>? onDemo;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -80,16 +74,16 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _pickDemo() async {
+  Future<void> _continueAsGuest() async {
     final sample = await showDialog<bool>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Try the demo'),
+        title: const Text('Continue as guest'),
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(
-              'Demo changes are temporary and are cleared when you exit or reload.',
+              'Your data is saved. Create an account later from Profile to keep it after you log out.',
               style: TextStyle(fontSize: 15),
             ),
           ),
@@ -98,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Load a sample week',
+                'Start with a sample week',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
             ),
@@ -116,7 +110,24 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
     );
-    if (sample != null) widget.onDemo?.call(sample);
+    if (sample == null) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final cred = await widget.auth.continueAsGuest();
+      await widget.users.createProfile(
+        uid: cred.user!.uid,
+        name: 'Guest',
+        email: '',
+        sampleRequested: sample,
+      );
+    } catch (e) {
+      if (mounted) setState(() => error = AuthService.messageFor(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Widget _field(
@@ -253,14 +264,12 @@ class _LoginScreenState extends State<LoginScreen> {
               color: AppColors.blue,
               onPressed: busy ? null : _submit,
             ),
-            if (widget.onDemo != null) ...[
-              const SizedBox(height: 14),
-              PopButton(
-                label: 'Continue with demo',
-                icon: Icons.play_arrow_rounded,
-                onPressed: busy ? null : _pickDemo,
-              ),
-            ],
+            const SizedBox(height: 14),
+            PopButton(
+              label: 'Continue as guest',
+              icon: Icons.person_outline,
+              onPressed: busy ? null : _continueAsGuest,
+            ),
           ],
         ),
       ),

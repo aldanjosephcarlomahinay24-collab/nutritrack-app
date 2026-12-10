@@ -88,6 +88,29 @@ test('bad data is rejected even for the owner', async () => {
     { name: 'Lunch', weekday: 9, cost: 40 }));
 });
 
+test('a guest can save a profile and data without an email', async () => {
+  const guestDb = env.authenticatedContext('guest1', {}).firestore();
+  await assertSucceeds(setDoc(doc(guestDb, 'users', 'guest1'), { ...profile(''), fullName: 'Guest' }));
+  await assertSucceeds(setDoc(doc(guestDb, 'users', 'guest1', 'meals', 'm1'), meal));
+  await assertFails(setDoc(doc(guestDb, 'users', 'guest2'), { ...profile(''), fullName: 'Guest' }));
+});
+
+test('a guest cannot claim an email they did not sign up with', async () => {
+  const guestDb = env.authenticatedContext('guest1', {}).firestore();
+  await assertSucceeds(setDoc(doc(guestDb, 'users', 'guest1'), { ...profile(''), fullName: 'Guest' }));
+  await assertFails(updateDoc(doc(guestDb, 'users', 'guest1'), { email: 'someone@usjr.edu.ph' }));
+});
+
+test('an upgraded guest keeps their data and sets their real email once', async () => {
+  const guestDb = env.authenticatedContext('guest1', {}).firestore();
+  await assertSucceeds(setDoc(doc(guestDb, 'users', 'guest1'), { ...profile(''), fullName: 'Guest' }));
+  await assertSucceeds(setDoc(doc(guestDb, 'users', 'guest1', 'meals', 'm1'), meal));
+  const upgraded = env.authenticatedContext('guest1', { email: 'ana@usjr.edu.ph' }).firestore();
+  await assertSucceeds(updateDoc(doc(upgraded, 'users', 'guest1'), { fullName: 'Ana Cruz', email: 'ana@usjr.edu.ph' }));
+  await assertSucceeds(getDoc(doc(upgraded, 'users', 'guest1', 'meals', 'm1')));
+  await assertFails(updateDoc(doc(upgraded, 'users', 'guest1'), { email: 'other@usjr.edu.ph' }));
+});
+
 test('profiles cannot be deleted from the app', async () => {
   const db = as(ALICE);
   await assertSucceeds(setDoc(doc(db, 'users', ALICE), profile('alice@usjr.edu.ph')));

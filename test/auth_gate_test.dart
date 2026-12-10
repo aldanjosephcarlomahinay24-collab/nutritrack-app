@@ -37,7 +37,7 @@ void main() {
   testWidgets('signed out goes straight to the login screen', (t) async {
     await t.pumpWidget(_gate(AuthService(MockFirebaseAuth())));
     await t.pump();
-    expect(find.text('Continue with demo'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
   });
 
   testWidgets('a stuck account check offers Retry and Back to start', (
@@ -49,6 +49,6 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
     await t.tap(find.text('Back to start'));
     await t.pump();
-    expect(find.text('Continue with demo'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
   });
 }
