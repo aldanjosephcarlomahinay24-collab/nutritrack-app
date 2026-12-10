@@ -39,6 +39,14 @@ class UserService {
     return _doc(uid).update({'fullName': name.trim()});
   }
 
+  Future<void> upgradeProfile(
+    String uid, {
+    required String name,
+    required String email,
+  }) {
+    return _doc(uid).update({'fullName': name.trim(), 'email': email.trim()});
+  }
+
   Future<void> clearSampleRequest(String uid) =>
       _doc(uid).update({'sampleRequested': false});
 }

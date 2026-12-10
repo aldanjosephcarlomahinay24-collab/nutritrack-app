@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../data/meal_store.dart';
 import '../services/app_session.dart';
-import '../services/demo_session.dart';
 import 'profile_screen.dart';
 import '../widgets/section_card.dart';
 
@@ -26,12 +25,6 @@ class ProgressScreen extends StatelessWidget {
               eyebrow: 'Level ${store.level}',
               title: 'Progress',
               actions: [
-                if (DemoSession.maybeOf(context) case final demo?)
-                  RoundIconButton(
-                    icon: Icons.logout,
-                    tooltip: 'Exit demo (${demo.modeLabel})',
-                    onPressed: () => _exitDemo(context, demo),
-                  ),
                 if (AppSession.maybeOf(context) case final session?)
                   RoundIconButton(
                     icon: Icons.person_outline,
@@ -120,27 +113,6 @@ class ProgressScreen extends StatelessWidget {
       },
     );
   }
-}
-
-Future<void> _exitDemo(BuildContext context, DemoSession demo) async {
-  final leave = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Exit demo (${demo.modeLabel})?'),
-      content: const Text('Demo data is not saved and will be cleared.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Exit demo'),
-        ),
-      ],
-    ),
-  );
-  if (leave == true) demo.onExit();
 }
 
 class _LevelCard extends StatelessWidget {
