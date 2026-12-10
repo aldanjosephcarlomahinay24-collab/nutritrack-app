@@ -6,6 +6,7 @@ import 'fuel_screen.dart';
 import 'meal_plan_screen.dart';
 import 'pantry_screen.dart';
 import 'progress_screen.dart';
+import 'today_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key, required this.store});
@@ -22,9 +23,12 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const _ComingSoon('Today'),
+      TodayScreen(
+        store: widget.store,
+        onOpenTab: (i) => setState(() => selectedIndex = i),
+      ),
       FuelScreen(store: widget.store),
-      const MealPlanScreen(),
+      MealPlanScreen(store: widget.store),
       PantryScreen(store: widget.store),
       ProgressScreen(store: widget.store),
     ];
@@ -42,22 +46,6 @@ class _MainNavigationState extends State<MainNavigation> {
           PopNavItem(Icons.kitchen_outlined, 'Pantry'),
           PopNavItem(Icons.emoji_events_outlined, 'XP'),
         ],
-      ),
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '$title is coming soon',
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
     );
   }

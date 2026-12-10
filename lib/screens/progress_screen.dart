@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 import '../data/meal_store.dart';
+import '../services/app_session.dart';
+import '../services/demo_session.dart';
+import 'profile_screen.dart';
 import '../widgets/section_card.dart';
 
 class ProgressScreen extends StatelessWidget {
@@ -19,7 +22,28 @@ class ProgressScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
-            ScreenHeader(eyebrow: 'Level ${store.level}', title: 'Progress'),
+            ScreenHeader(
+              eyebrow: 'Level ${store.level}',
+              title: 'Progress',
+              actions: [
+                if (DemoSession.maybeOf(context) case final demo?)
+                  RoundIconButton(
+                    icon: Icons.logout,
+                    tooltip: 'Exit demo (${demo.modeLabel})',
+                    onPressed: () => _exitDemo(context, demo),
+                  ),
+                if (AppSession.maybeOf(context) case final session?)
+                  RoundIconButton(
+                    icon: Icons.person_outline,
+                    tooltip: 'Profile',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ProfileScreen(session: session),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             _LevelCard(store: store),
             const SizedBox(height: 18),
             Row(
@@ -77,13 +101,17 @@ class ProgressScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
+            if (store.nextBadge case final next?) ...[
+              _NextBadgeCard(next),
+              const SizedBox(height: 16),
+            ],
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 16,
               crossAxisSpacing: 16,
-              childAspectRatio: 1.15,
+              childAspectRatio: 0.78,
               padding: const EdgeInsets.only(bottom: 8, right: 4),
               children: [for (final badge in badges) _BadgeTile(badge)],
             ),
@@ -92,6 +120,27 @@ class ProgressScreen extends StatelessWidget {
       },
     );
   }
+}
+
+Future<void> _exitDemo(BuildContext context, DemoSession demo) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Exit demo (${demo.modeLabel})?'),
+      content: const Text('Demo data is not saved and will be cleared.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Exit demo'),
+        ),
+      ],
+    ),
+  );
+  if (leave == true) demo.onExit();
 }
 
 class _LevelCard extends StatelessWidget {
@@ -158,6 +207,7 @@ class _LevelCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               height: 22,
+              width: double.infinity,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
@@ -232,6 +282,134 @@ class _XpRow extends StatelessWidget {
   }
 }
 
+class _BadgeMeter extends StatelessWidget {
+  const _BadgeMeter(this.badge, {this.fill = AppColors.blue});
+
+  final AchievementBadge badge;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 14,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.ink, width: 2),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: badge.progress,
+              child: Container(color: fill),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          badge.earned ? 'Unlocked' : '${badge.shown} / ${badge.target}',
+          style: const TextStyle(
+            fontFamily: monoFont,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BadgeIcon extends StatelessWidget {
+  const _BadgeIcon(this.badge, {this.size = 64});
+
+  final AchievementBadge badge;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = badge.earned;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: on ? Colors.white : AppColors.blueSoft,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.ink, width: 2.5),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            badge.icon,
+            size: size * 0.5,
+            color: on ? AppColors.ink : AppColors.muted,
+          ),
+          if (!on)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  color: AppColors.ink,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.lock, size: size * 0.2, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextBadgeCard extends StatelessWidget {
+  const _NextBadgeCard(this.badge);
+
+  final AchievementBadge badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = badge.target - badge.current;
+    return SectionCard(
+      color: AppColors.blueSoft,
+      child: Row(
+        children: [
+          _BadgeIcon(badge, size: 76),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Label('Almost there'),
+                const SizedBox(height: 4),
+                Text(
+                  badge.title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  '$left more to unlock',
+                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                ),
+                const SizedBox(height: 10),
+                _BadgeMeter(badge, fill: AppColors.pink),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BadgeTile extends StatelessWidget {
   const _BadgeTile(this.badge);
 
@@ -247,16 +425,12 @@ class _BadgeTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            on ? badge.icon : Icons.lock_outline,
-            size: 28,
-            color: on ? AppColors.ink : AppColors.muted,
-          ),
+          _BadgeIcon(badge),
           const Spacer(),
           Text(
             badge.title,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 17,
               fontWeight: FontWeight.w900,
               color: on ? AppColors.ink : AppColors.muted,
             ),
@@ -266,8 +440,10 @@ class _BadgeTile extends StatelessWidget {
             badge.description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.ink),
           ),
+          const SizedBox(height: 10),
+          _BadgeMeter(badge),
         ],
       ),
     );
