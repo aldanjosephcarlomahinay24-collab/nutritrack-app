@@ -1,0 +1,86 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validName(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 80;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.role == 'student'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0;
+
+      allow update: if isOwner(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.dailyBudget is number
+        && request.resource.data.dailyBudget >= 0;
+
+      allow delete: if false;
+
+      match /meals/{mealId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validName(request.resource.data)
+          && request.resource.data.cost is number
+          && request.resource.data.cost >= 0
+          && request.resource.data.calories is int
+          && request.resource.data.calories >= 0
+          && request.resource.data.eatenAt is timestamp;
+      }
+
+      match /pantry/{itemId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validName(request.resource.data)
+          && request.resource.data.quantity is number
+          && request.resource.data.quantity > 0
+          && request.resource.data.unit is string
+          && request.resource.data.category is string;
+      }
+
+      match /plan/{mealId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validName(request.resource.data)
+          && request.resource.data.weekday is int
+          && request.resource.data.weekday >= 1
+          && request.resource.data.weekday <= 7
+          && request.resource.data.cost is number
+          && request.resource.data.cost >= 0;
+      }
+
+      match /goals/{goalId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80;
+      }
+
+      match /shopping/{itemId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validName(request.resource.data)
+          && request.resource.data.quantity is number
+          && request.resource.data.quantity > 0
+          && request.resource.data.unit is string
+          && request.resource.data.category is string
+          && request.resource.data.bought is bool;
+      }
+    }
+  }
+}
