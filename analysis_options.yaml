@@ -1,5 +1,3 @@
-include: package:flutter_lints/flutter.yaml
-
 analyzer:
   exclude:
     - build/**
@@ -7,6 +5,4 @@ analyzer:
     - ios/**
     - web/**
     - windows/**
-  errors:
-    deprecated_member_use: ignore
-    use_null_aware_elements: ignore
+include: package:flutter_lints/flutter.yaml

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
 import '../models/meal.dart';
@@ -13,56 +13,61 @@ class MealTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    List<Widget> parts = [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              meal.name,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${peso(meal.cost)} · P:${grams(meal.protein)} · '
+              'C:${grams(meal.carbs)} · F:${grams(meal.fat)}',
+              style: const TextStyle(
+                fontFamily: monoFont,
+                fontSize: 13,
+                color: AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+      Text(
+        '${meal.calories}',
+        style: const TextStyle(
+          fontFamily: monoFont,
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    ];
+
+    // only show buttons that actually do something
+    if (onEdit != null) {
+      parts.add(
+        IconButton(
+          tooltip: 'Edit',
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined, size: 22),
+        ),
+      );
+    }
+    if (onDelete != null) {
+      parts.add(
+        IconButton(
+          tooltip: 'Delete',
+          onPressed: onDelete,
+          icon: const Icon(Icons.delete_outline, size: 22),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 12, 0, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  meal.name,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${peso(meal.cost)} · P:${grams(meal.protein)} · '
-                  'C:${grams(meal.carbs)} · F:${grams(meal.fat)}',
-                  style: const TextStyle(
-                    fontFamily: monoFont,
-                    fontSize: 13,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${meal.calories}',
-            style: const TextStyle(
-              fontFamily: monoFont,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          if (onEdit != null)
-            IconButton(
-              tooltip: 'Edit',
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 22),
-            ),
-          if (onDelete != null)
-            IconButton(
-              tooltip: 'Delete',
-              onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline, size: 22),
-            ),
-        ],
-      ),
+      child: Row(children: parts),
     );
   }
 }

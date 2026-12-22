@@ -1,47 +1,42 @@
 # NutriTrack
 
-A food log, meal planner and pantry for college students on a budget. Built with Flutter and Dart.
+Meals, daily goals and XP. Built with Flutter, Firebase Authentication and Cloud Firestore.
 
-## Run it in Visual Studio Code
+## Run it
 
-1. Install the **Flutter** and **Dart** extensions.
-2. Open this folder in VS Code.
-3. Run `flutter pub get` in the terminal.
-4. Pick a device, then press **F5**.
+1. Install the **Flutter** and **Dart** extensions in Visual Studio Code.
+2. Open this folder and run `flutter pub get`.
+3. In the Firebase console (project `nutritrack-2a3c4`), turn on **Email/Password** sign-in and publish `firestore.rules`.
+4. Pick an Android device or Chrome, then press **F5**.
 
-The app is connected to the Firebase project **nutritrack-app-adf85** (Email/Password and Anonymous sign-in, Cloud Firestore in Singapore). Register an account, or pick **Continue as guest** to start right away, empty or with a sample week.
+Start with a new account. Meals from older versions were saved in other formats.
 
-A guest's data is saved like any account's. To keep it after logging out, open XP → Profile → **Create account**: the guest becomes a normal account with the same data. Logging out as a guest without creating an account loses that data, and the app warns first.
+Run the tests with `flutter test`.
 
-The Firebase settings are in `lib/firebase_options.dart` (Android, Web and Windows). If the security rules change, publish them again with `firebase deploy --only firestore:rules`.
+## Team
 
-## What is in the app
-
-| Tab | Features |
+| Member | Parts |
 |---|---|
-| Today | Streak, meals and budget for today, Fuel and XP previews, next meal, items to buy, today's goals, your own goals (add, edit, remove with Undo), Edit daily targets |
-| Fuel | Food log by day, Protein, Carbs and Fat totals, planned meals not eaten yet, delete with Undo |
-| Plan | Weekly meal plan by day, check a meal to log it, budget per day, budget bar, unplanned meals |
-| Pantry | Quantity, unit, category and expiry, Use soon and Running low, search and category filters, Clear filters, shopping list, move bought items to the pantry |
-| XP | Level, XP bar, badges with progress meters, next badge, profile, turning a guest into an account, log out |
+| Aldan Joseph Carlo C. Mahinay | XP tab, XP rules, level strip and popup, meal plan |
+| Heizel Ann V. Manlangit | Fuel tab, meal form, Firebase login, profile |
+| Rein Avenido | Today tab, custom goals, Firestore database, MealStore |
 
-XP: 10 per meal, 15 per day under budget, 5 per item moved from the shopping list to the pantry.
-
-## Project layout
-
-- `lib/data/meal_store.dart`: app state, XP, badges, Undo
-- `lib/models/`: Meal, PantryItem, ShoppingItem, PlannedMeal, CustomGoal, UserProfile
-- `lib/screens/`: one file per screen
-- `lib/services/`: Firebase sign-in, user profiles, Firestore sync
-- `firestore.rules`: each user can only read and write their own data
-- `test/`: unit and widget tests (`flutter test`)
-
-## Security rules tests
-
-`firestore-tests/` checks that each user can only reach their own data: the owner can create, read, update and delete, while another user or a signed-out visitor is denied, and bad data is rejected. It needs Node.js and Java:
+## Database
 
 ```
-cd firestore-tests
-npm install
-npm test
+users/<uid>               name, email, dailyBudget, calorieGoal, proteinGoal, carbsGoal, fatGoal
+users/<uid>/meals/<id>    name, type, eatenAt, cost, calories, protein, carbs, fat, sample
+users/<uid>/goals/<id>    name, track, atMost, target, from, until, log, sample
 ```
+
+`firestore.rules` lets each user read and write only their own `users/<uid>` data.
+
+## XP rules (lib/data/game.dart)
+
+- +10 XP for every meal
+- +20 XP for the 3rd meal of a day
+- +15 XP for each of your own goals, each day you finish it
+- "At most" goals pay when the day is over
+- 100 XP = 1 level
+
+XP is never saved. It is counted from your meals and goals every time.

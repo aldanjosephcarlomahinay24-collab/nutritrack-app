@@ -1,28 +1,29 @@
-import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
-import '../services/auth_service.dart';
-import '../services/user_service.dart';
+import '../data/auth_service.dart';
+import '../data/database_service.dart';
+import '../models/profile.dart';
 import '../widgets/section_card.dart';
 
+// One screen for both Log in and Sign up.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.auth, required this.users});
+  const LoginScreen({super.key, required this.auth});
 
   final AuthService auth;
-  final UserService users;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  bool registering = false;
-  bool sampleWeek = true;
-  bool busy = false;
-  String? error;
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  bool _signUpMode = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -32,245 +33,144 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  String? _check() {
-    final email = _email.text.trim();
-    if (registering && _name.text.trim().isEmpty) return 'Enter your name.';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      return 'Enter a valid email address.';
+  // quick checks before we ask Firebase. null = all good
+  String? _checkInput() {
+    if (_signUpMode && _name.text.trim().isEmpty) {
+      return 'Enter your name.';
     }
-    if (_password.text.isEmpty) return 'Password is required.';
-    if (_password.text.length < 8) {
-      return 'Password must contain at least 8 characters.';
+    if (!_email.text.contains('@')) {
+      return 'Enter a valid email.';
+    }
+    if (_password.text.length < 6) {
+      return 'Password needs at least 6 characters.';
     }
     return null;
   }
 
   Future<void> _submit() async {
-    final problem = _check();
-    if (problem != null) {
-      setState(() => error = problem);
+    if (_busy) {
+      return;
+    }
+    String? error = _checkInput();
+    setState(() {
+      _error = error;
+      _busy = error == null;
+    });
+    if (error != null) {
+      return;
+    }
+
+    String name = _name.text.trim();
+    String email = _email.text.trim();
+    try {
+      if (_signUpMode) {
+        User? user = await widget.auth.signUp(email, _password.text);
+        // new account = new profile with the normal goals
+        Profile profile = Profile(name: name, email: email);
+        await DatabaseService(user!.uid).saveProfile(profile);
+      } else {
+        await widget.auth.logIn(email, _password.text);
+      }
+      // no Navigator here: AuthGate sees the login and switches by itself
+    } on FirebaseAuthException catch (problem) {
+      error = friendlyAuthError(problem.code);
+    } catch (problem) {
+      error = 'Something went wrong. Check your internet.';
+    }
+    if (!mounted) {
       return;
     }
     setState(() {
-      busy = true;
-      error = null;
+      _error = error;
+      _busy = false;
     });
-    try {
-      if (registering) {
-        final cred = await widget.auth.register(_email.text, _password.text);
-        await widget.users.createProfile(
-          uid: cred.user!.uid,
-          name: _name.text,
-          email: _email.text,
-          sampleRequested: sampleWeek,
-        );
-      } else {
-        await widget.auth.login(_email.text, _password.text);
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = AuthService.messageFor(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _continueAsGuest() async {
-    final sample = await showDialog<bool>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Continue as guest'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(
-              'Your data is saved. Create an account later from Profile to keep it after you log out.',
-              style: TextStyle(fontSize: 15),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Start with a sample week',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Start empty',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (sample == null) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final cred = await widget.auth.continueAsGuest();
-      await widget.users.createProfile(
-        uid: cred.user!.uid,
-        name: 'Guest',
-        email: '',
-        sampleRequested: sample,
-      );
-    } catch (e) {
-      if (mounted) setState(() => error = AuthService.messageFor(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
   }
 
   Widget _field(
     String label,
-    TextEditingController c, {
-    bool hide = false,
-    TextInputType? type,
-    String? hint,
+    TextEditingController controller, {
+    bool hidden = false,
+    TextInputType keyboard = TextInputType.text,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Label(label),
-        const SizedBox(height: 8),
-        TextField(
-          controller: c,
-          obscureText: hide,
-          keyboardType: type,
-          decoration: InputDecoration(hintText: hint),
-          onSubmitted: (_) => _submit(),
-        ),
-        const SizedBox(height: 18),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Label(label),
+          const SizedBox(height: 8),
+          TextField(
+            controller: controller,
+            obscureText: hidden,
+            keyboardType: keyboard,
+            autocorrect: false,
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    String title = 'Welcome\nback';
+    String buttonText = 'Log in';
+    String switchText = 'New here? Create an account';
+    if (_signUpMode) {
+      title = 'Create your\naccount';
+      buttonText = 'Sign up';
+      switchText = 'I already have an account';
+    }
+    if (_busy) {
+      buttonText = 'One moment...';
+    }
+
+    List<Widget> page = [
+      const Row(
+        children: [
+          Icon(Icons.local_fire_department, size: 44, color: AppColors.blue),
+          SizedBox(width: 10),
+          Text(
+            'NutriTrack',
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+      ScreenHeader(title: title),
+    ];
+    if (_signUpMode) {
+      page.add(_field('Name', _name));
+    }
+    page.add(_field('Email', _email, keyboard: TextInputType.emailAddress));
+    page.add(_field('Password', _password, hidden: true));
+    if (_error != null) {
+      page.add(ErrorText(_error!));
+    }
+    page.add(
+      PopButton(
+        label: buttonText,
+        color: AppColors.blue,
+        onPressed: _busy ? null : _submit,
+      ),
+    );
+    page.add(const SizedBox(height: 18));
+    page.add(
+      TextButton(
+        onPressed: () {
+          setState(() {
+            _signUpMode = !_signUpMode;
+            _error = null;
+          });
+        },
+        child: Text(switchText),
+      ),
+    );
+
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.pink,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.ink, width: 2.5),
-                  ),
-                  child: const Icon(Icons.local_fire_department, size: 28),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'NutriTrack',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              registering ? 'Create your\naccount' : 'Welcome\nback',
-              style: const TextStyle(
-                fontSize: 40,
-                height: 1.05,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 22),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Log in'),
-                  selected: !registering,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() {
-                    registering = false;
-                    error = null;
-                  }),
-                ),
-                ChoiceChip(
-                  label: const Text('Register'),
-                  selected: registering,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() {
-                    registering = true;
-                    error = null;
-                  }),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            if (registering) _field('Full name', _name, hint: 'Juan Dela Cruz'),
-            _field(
-              'Email',
-              _email,
-              type: TextInputType.emailAddress,
-              hint: 'you@usjr.edu.ph',
-            ),
-            _field(
-              'Password',
-              _password,
-              hide: true,
-              hint: 'At least 8 characters',
-            ),
-            if (registering)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: sampleWeek,
-                onChanged: (v) => setState(() => sampleWeek = v ?? false),
-                title: const Text('Start with a sample week of meals'),
-              ),
-            if (error != null) ...[
-              SectionCard(
-                color: AppColors.pink,
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        error!,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-            PopButton(
-              label: busy
-                  ? 'Please wait...'
-                  : registering
-                  ? 'Create account'
-                  : 'Log in',
-              icon: registering ? Icons.person_add_alt : Icons.login,
-              color: AppColors.blue,
-              onPressed: busy ? null : _submit,
-            ),
-            const SizedBox(height: 14),
-            PopButton(
-              label: 'Continue as guest',
-              icon: Icons.person_outline,
-              onPressed: busy ? null : _continueAsGuest,
-            ),
-          ],
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+          children: page,
         ),
       ),
     );

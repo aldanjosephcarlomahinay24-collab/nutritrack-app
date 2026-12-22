@@ -1,171 +1,137 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
+import '../data/days.dart';
+import '../data/game.dart';
 import '../data/meal_store.dart';
-import '../services/app_session.dart';
-import 'profile_screen.dart';
+import '../widgets/level_bar.dart';
 import '../widgets/section_card.dart';
 
-class ProgressScreen extends StatelessWidget {
+// The XP tab: level, quest log and badges.
+class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key, required this.store});
 
   final MealStore store;
 
   @override
+  State<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends State<ProgressScreen> {
+  int daysShown = 7;
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final badges = store.badges;
-        final earned = badges.where((b) => b.earned).length;
+      listenable: widget.store,
+      builder: (context, child) {
+        Game game = widget.store.game;
+        List<Widget> page = [
+          const ScreenHeader(title: 'Progress'),
+          _LevelCard(game: game),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  icon: Icons.bolt,
+                  value: '${game.xp}',
+                  label: 'XP',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StatCard(
+                  icon: Icons.local_fire_department,
+                  value: '${widget.store.currentStreak}d',
+                  label: 'Streak',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StatCard(
+                  icon: Icons.flag,
+                  value: '${game.goalsDone}',
+                  label: 'Goals',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 26),
+          const SectionTitle('Quest log'),
+          const SizedBox(height: 14),
+          _QuestLog(game: game, daysShown: daysShown),
+        ];
+        if (game.log.length > daysShown) {
+          page.add(const SizedBox(height: 14));
+          page.add(
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  daysShown = daysShown + 14;
+                });
+              },
+              child: const Text('Show older days'),
+            ),
+          );
+        }
+        page.add(const SizedBox(height: 26));
+        page.add(
+          SectionTitle(
+            'Badges',
+            trailing: Pill('${game.badgesEarned}/${game.badges.length}'),
+          ),
+        );
+        page.add(const SizedBox(height: 14));
+        for (GameBadge badge in game.badges) {
+          page.add(_BadgeRow(badge: badge));
+          page.add(const SizedBox(height: 14));
+        }
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-          children: [
-            ScreenHeader(
-              eyebrow: 'Level ${store.level}',
-              title: 'Progress',
-              actions: [
-                if (AppSession.maybeOf(context) case final session?)
-                  RoundIconButton(
-                    icon: Icons.person_outline,
-                    tooltip: 'Profile',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ProfileScreen(session: session),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            _LevelCard(store: store),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: StatCard(
-                    label: 'Best streak',
-                    value: '${store.bestStreak}d',
-                    icon: Icons.local_fire_department,
-                    color: AppColors.pink,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: StatCard(
-                    label: 'Under budget',
-                    value: '${store.daysUnderBudget}d',
-                    icon: Icons.savings_outlined,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 26),
-            const SectionTitle('How you earned XP'),
-            const SizedBox(height: 14),
-            SectionCard(
-              child: Column(
-                children: [
-                  _XpRow(
-                    'Meals logged',
-                    '${store.mealsLogged} x ${MealStore.xpPerMeal}',
-                    store.xpFromMeals,
-                  ),
-                  const Divider(height: 24),
-                  _XpRow(
-                    'Days under budget',
-                    '${store.daysUnderBudget} x ${MealStore.xpPerBudgetDay}',
-                    store.xpFromBudget,
-                  ),
-                  const Divider(height: 24),
-                  _XpRow(
-                    'Shopping items bought',
-                    '${store.itemsBought} x ${MealStore.xpPerItemBought}',
-                    store.xpFromShopping,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 26),
-            SectionTitle(
-              'Badges',
-              trailing: Pill(
-                '$earned/${badges.length}',
-                color: AppColors.blueSoft,
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (store.nextBadge case final next?) ...[
-              _NextBadgeCard(next),
-              const SizedBox(height: 16),
-            ],
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
-              childAspectRatio: 0.78,
-              padding: const EdgeInsets.only(bottom: 8, right: 4),
-              children: [for (final badge in badges) _BadgeTile(badge)],
-            ),
-          ],
+          children: page,
         );
       },
     );
   }
 }
 
+// the black card: icon, level, rank and the XP bar
 class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.store});
+  const _LevelCard({required this.game});
 
-  final MealStore store;
+  final Game game;
 
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      color: AppColors.blue,
+      color: gameBlack,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.fromBorderSide(popBorder),
-                ),
-                child: Text(
-                  '${store.level}',
-                  style: const TextStyle(
-                    fontFamily: monoFont,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
+              Icon(game.rankIcon, size: 64, color: gameGold),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      store.levelTitle,
+                      'LV ${game.level}',
                       style: const TextStyle(
-                        fontSize: 22,
+                        fontFamily: monoFont,
+                        fontSize: 34,
                         fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                        color: gameGold,
                       ),
                     ),
                     Text(
-                      '${store.totalXp} XP total',
+                      game.rank,
                       style: const TextStyle(
                         fontFamily: monoFont,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 17,
                         color: Colors.white,
                       ),
                     ),
@@ -175,31 +141,12 @@ class _LevelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              height: 22,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.ink, width: 2.5),
-              ),
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: store.xpIntoLevel / MealStore.xpPerLevel,
-                child: Container(color: AppColors.pink),
-              ),
-            ),
-          ),
+          LevelBar(xp: game.xpIntoLevel),
           const SizedBox(height: 10),
           Text(
-            '${store.xpToNextLevel} XP to level ${store.level + 1}',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
+            '${game.xpIntoLevel}/${Game.xpPerLevel} XP '
+            'to level ${game.level + 1}',
+            style: const TextStyle(fontFamily: monoFont, color: Colors.white),
           ),
         ],
       ),
@@ -207,215 +154,122 @@ class _LevelCard extends StatelessWidget {
   }
 }
 
-class _XpRow extends StatelessWidget {
-  const _XpRow(this.label, this.math, this.xp);
+// what happened on each day, like a game console
+class _QuestLog extends StatelessWidget {
+  const _QuestLog({required this.game, required this.daysShown});
 
-  final String label;
-  final String math;
-  final int xp;
+  final Game game;
+  final int daysShown;
+
+  TextStyle _style(Color color) {
+    return TextStyle(
+      fontFamily: monoFont,
+      fontSize: 14,
+      height: 1.5,
+      color: color,
+    );
+  }
+
+  Widget _line(LogLine line) {
+    IconData icon = Icons.chevron_right;
+    Color color = Colors.white;
+    if (line.kind == LineKind.levelUp) {
+      icon = Icons.arrow_circle_up;
+      color = gameGold;
+    }
+    if (line.kind == LineKind.badge) {
+      icon = Icons.verified;
+      color = AppColors.pink;
+    }
+    List<Widget> parts = [
+      Icon(icon, size: 18, color: color),
+      const SizedBox(width: 6),
+      Expanded(child: Text(line.text, style: _style(color))),
+    ];
+    if (line.xp > 0) {
+      parts.add(Text(' +${line.xp}', style: _style(gameGreen)));
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                math,
-                style: const TextStyle(
-                  fontFamily: monoFont,
-                  fontSize: 13,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
+    List<Widget> rows = [];
+    for (LogDay day in game.log.take(daysShown)) {
+      String title = '${day.date.month}/${day.date.day}';
+      if (day.date == today()) {
+        title = 'TODAY';
+      }
+      if (rows.isNotEmpty) {
+        rows.add(const SizedBox(height: 16));
+      }
+      rows.add(
+        Row(
+          children: [
+            Expanded(child: Text(title, style: _style(AppColors.blueLight))),
+            Text('+${day.xp} XP', style: _style(gameGreen)),
+          ],
         ),
+      );
+      for (LogLine line in day.lines) {
+        rows.add(_line(line));
+      }
+    }
+    if (rows.isEmpty) {
+      rows.add(
         Text(
-          '+$xp XP',
-          style: const TextStyle(
-            fontFamily: monoFont,
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-            color: AppColors.blue,
-          ),
+          'No quests yet. Log a meal to start your adventure.',
+          style: _style(Colors.white),
         ),
-      ],
-    );
-  }
-}
-
-class _BadgeMeter extends StatelessWidget {
-  const _BadgeMeter(this.badge, {this.fill = AppColors.blue});
-
-  final AchievementBadge badge;
-  final Color fill;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 14,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.ink, width: 2),
-            ),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: badge.progress,
-              child: Container(color: fill),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          badge.earned ? 'Unlocked' : '${badge.shown} / ${badge.target}',
-          style: const TextStyle(
-            fontFamily: monoFont,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BadgeIcon extends StatelessWidget {
-  const _BadgeIcon(this.badge, {this.size = 64});
-
-  final AchievementBadge badge;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = badge.earned;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: on ? Colors.white : AppColors.blueSoft,
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.ink, width: 2.5),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(
-            badge.icon,
-            size: size * 0.5,
-            color: on ? AppColors.ink : AppColors.muted,
-          ),
-          if (!on)
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
-                  color: AppColors.ink,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.lock, size: size * 0.2, color: Colors.white),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NextBadgeCard extends StatelessWidget {
-  const _NextBadgeCard(this.badge);
-
-  final AchievementBadge badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final left = badge.target - badge.current;
+      );
+    }
     return SectionCard(
-      color: AppColors.blueSoft,
+      color: gameBlack,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
+    );
+  }
+}
+
+class _BadgeRow extends StatelessWidget {
+  const _BadgeRow({required this.badge});
+
+  final GameBadge badge;
+
+  @override
+  Widget build(BuildContext context) {
+    // locked badges are grey with a lock
+    Color color = const Color(0xFFEEEEEE);
+    IconData mark = Icons.lock_outline;
+    if (badge.earned) {
+      color = gameGold;
+      mark = Icons.check_circle;
+    }
+    return SectionCard(
+      color: color,
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          _BadgeIcon(badge, size: 76),
-          const SizedBox(width: 16),
+          Icon(badge.icon, size: 34),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Label('Almost there'),
-                const SizedBox(height: 4),
                 Text(
                   badge.title,
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                Text(
-                  '$left more to unlock',
-                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
-                ),
-                const SizedBox(height: 10),
-                _BadgeMeter(badge, fill: AppColors.pink),
+                Text(badge.description),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BadgeTile extends StatelessWidget {
-  const _BadgeTile(this.badge);
-
-  final AchievementBadge badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = badge.earned;
-    return SectionCard(
-      color: on ? AppColors.pink : Colors.white,
-      radius: 22,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _BadgeIcon(badge),
-          const Spacer(),
-          Text(
-            badge.title,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-              color: on ? AppColors.ink : AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            badge.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.ink),
-          ),
-          const SizedBox(height: 10),
-          _BadgeMeter(badge),
+          Icon(mark, size: 22),
         ],
       ),
     );

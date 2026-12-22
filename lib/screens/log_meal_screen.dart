@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
 import '../data/meal_store.dart';
@@ -24,77 +24,150 @@ class LogMealScreen extends StatefulWidget {
 }
 
 class _LogMealScreenState extends State<LogMealScreen> {
-  late final _name = TextEditingController(text: widget.meal?.name);
-  late final _cost = TextEditingController(text: _num(widget.meal?.cost));
-  late final _calories = TextEditingController(
-    text: widget.meal?.calories.toString(),
-  );
-  late final _protein = TextEditingController(text: _num(widget.meal?.protein));
-  late final _carbs = TextEditingController(text: _num(widget.meal?.carbs));
-  late final _fat = TextEditingController(text: _num(widget.meal?.fat));
-  late MealType _type =
-      widget.meal?.type ?? widget.initialType ?? MealType.lunch;
-  late TimeOfDay _time = TimeOfDay.fromDateTime(
-    widget.meal?.eatenAt ?? DateTime.now(),
-  );
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _cost = TextEditingController();
+  final TextEditingController _calories = TextEditingController();
+  final TextEditingController _protein = TextEditingController();
+  final TextEditingController _carbs = TextEditingController();
+  final TextEditingController _fat = TextEditingController();
+  MealType _type = MealType.lunch;
+  TimeOfDay _time = TimeOfDay.now();
+  String? _error;
 
-  bool get _editing => widget.meal != null;
+  bool get _editing {
+    return widget.meal != null;
+  }
 
-  bool get _canSave =>
-      _name.text.trim().isNotEmpty && double.tryParse(_cost.text) != null;
+  bool get _canSave {
+    bool hasName = _name.text.trim().isNotEmpty;
+    bool hasCost = _cost.text.trim().isNotEmpty;
+    return hasName && hasCost;
+  }
 
-  static String? _num(double? value) {
-    if (value == null) return null;
-    return value % 1 == 0 ? value.toStringAsFixed(0) : value.toString();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialType != null) {
+      _type = widget.initialType!;
+    }
+    if (_editing) {
+      Meal meal = widget.meal!;
+      _name.text = meal.name;
+      _cost.text = grams(meal.cost);
+      _calories.text = meal.calories.toString();
+      _protein.text = grams(meal.protein);
+      _carbs.text = grams(meal.carbs);
+      _fat.text = grams(meal.fat);
+      _type = meal.type;
+      _time = TimeOfDay.fromDateTime(meal.eatenAt);
+    }
+  }
+
+  double? _readNumber(String text) {
+    if (text.trim().isEmpty) {
+      return 0;
+    }
+    double? number = double.tryParse(text.trim());
+    if (number == null || !number.isFinite || number < 0) {
+      return null;
+    }
+    return number;
+  }
+
+  void _showError(String message) {
+    setState(() {
+      _error = message;
+    });
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _cost, _calories, _protein, _carbs, _fat]) {
-      c.dispose();
-    }
+    _name.dispose();
+    _cost.dispose();
+    _calories.dispose();
+    _protein.dispose();
+    _carbs.dispose();
+    _fat.dispose();
     super.dispose();
   }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+    if (picked != null) {
+      setState(() {
+        _time = picked;
+      });
+    }
   }
 
   void _save() {
-    final base = widget.meal?.eatenAt ?? widget.day ?? DateTime.now();
-    final eatenAt = DateTime(
-      base.year,
-      base.month,
-      base.day,
+    DateTime date = DateTime.now();
+    if (widget.day != null) {
+      date = widget.day!;
+    }
+    if (_editing) {
+      date = widget.meal!.eatenAt;
+    }
+
+    DateTime eatenAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
       _time.hour,
       _time.minute,
     );
-    final cost = double.parse(_cost.text);
-    final calories = int.tryParse(_calories.text) ?? 0;
-    final protein = double.tryParse(_protein.text) ?? 0;
-    final carbs = double.tryParse(_carbs.text) ?? 0;
-    final fat = double.tryParse(_fat.text) ?? 0;
+    String name = _name.text.trim();
+    double? cost = _readNumber(_cost.text);
+    double? calories = _readNumber(_calories.text);
+    double? protein = _readNumber(_protein.text);
+    double? carbs = _readNumber(_carbs.text);
+    double? fat = _readNumber(_fat.text);
+
+    if (cost == null) {
+      _showError('Cost must be a number, like 95 or 1200 (no commas).');
+      return;
+    }
+    if (calories == null || calories % 1 != 0) {
+      _showError('Calories must be a whole number.');
+      return;
+    }
+    if (protein == null || carbs == null || fat == null) {
+      _showError('Protein, carbs and fat must be numbers (or left blank).');
+      return;
+    }
+    if (calories > 20000 ||
+        cost > 100000 ||
+        protein > 2000 ||
+        carbs > 2000 ||
+        fat > 2000) {
+      _showError('That number is too big. Check for an extra digit.');
+      return;
+    }
+    if (eatenAt.isAfter(DateTime.now())) {
+      _showError('That time has not happened yet. Pick an earlier time.');
+      return;
+    }
+
     if (_editing) {
-      widget.store.updateMeal(
-        widget.meal!.copyWith(
-          name: _name.text.trim(),
-          type: _type,
-          eatenAt: eatenAt,
-          cost: cost,
-          calories: calories,
-          protein: protein,
-          carbs: carbs,
-          fat: fat,
-        ),
-      );
-    } else {
-      widget.store.addMeal(
-        name: _name.text.trim(),
+      Meal updated = Meal(
+        id: widget.meal!.id,
+        name: name,
         type: _type,
         eatenAt: eatenAt,
         cost: cost,
-        calories: calories,
+        calories: calories.round(),
+        protein: protein,
+        carbs: carbs,
+        fat: fat,
+      );
+      widget.store.putMeal(updated);
+    } else {
+      widget.store.addMeal(
+        name: name,
+        type: _type,
+        eatenAt: eatenAt,
+        cost: cost,
+        calories: calories.round(),
         protein: protein,
         carbs: carbs,
         fat: fat,
@@ -119,7 +192,11 @@ class _LogMealScreenState extends State<LogMealScreen> {
           controller: controller,
           keyboardType: TextInputType.numberWithOptions(decimal: decimal),
           decoration: InputDecoration(hintText: hint),
-          onChanged: watch ? (_) => setState(() {}) : null,
+          onChanged: (text) {
+            if (watch) {
+              setState(() {});
+            }
+          },
         ),
       ],
     );
@@ -127,6 +204,34 @@ class _LogMealScreenState extends State<LogMealScreen> {
 
   @override
   Widget build(BuildContext context) {
+    List<Widget> typeChips = [];
+    for (MealType type in MealType.values) {
+      typeChips.add(
+        ChoiceChip(
+          label: Text(mealTypeLabel(type)),
+          selected: _type == type,
+          showCheckmark: false,
+          onSelected: (value) {
+            setState(() {
+              _type = type;
+            });
+          },
+        ),
+      );
+    }
+
+    String title = 'Log a meal';
+    String buttonText = 'Save meal';
+    if (_editing) {
+      title = 'Edit meal';
+      buttonText = 'Save changes';
+    }
+
+    VoidCallback? onSave;
+    if (_canSave) {
+      onSave = _save; 
+    }
+
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -138,37 +243,31 @@ class _LogMealScreenState extends State<LogMealScreen> {
                 icon: Icons.arrow_back,
                 tooltip: 'Back',
                 size: 46,
-                onPressed: () => Navigator.pop(context),
+                onPressed: () {
+                  Navigator.pop(context);
+                },
               ),
             ),
             const SizedBox(height: 12),
-            ScreenHeader(title: _editing ? 'Edit meal' : 'Log a meal'),
+            ScreenHeader(title: title),
             const Label('Meal name'),
             const SizedBox(height: 8),
             TextField(
               controller: _name,
+              maxLength: 80,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 hintText: 'Chicken adobo + rice',
+                counterText: '', 
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (text) {
+                setState(() {});
+              },
             ),
             const SizedBox(height: 20),
             const Label('Meal type'),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final type in MealType.values)
-                  ChoiceChip(
-                    label: Text(type.label),
-                    selected: _type == type,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _type = type),
-                  ),
-              ],
-            ),
+            Wrap(spacing: 8, runSpacing: 8, children: typeChips),
             const SizedBox(height: 20),
             const Label('Time'),
             const SizedBox(height: 8),
@@ -202,10 +301,11 @@ class _LogMealScreenState extends State<LogMealScreen> {
               ],
             ),
             const SizedBox(height: 30),
+            if (_error != null) ErrorText(_error!),
             PopButton(
-              label: _editing ? 'Save changes' : 'Save meal',
+              label: buttonText,
               color: AppColors.blue,
-              onPressed: _canSave ? _save : null,
+              onPressed: onSave,
             ),
           ],
         ),

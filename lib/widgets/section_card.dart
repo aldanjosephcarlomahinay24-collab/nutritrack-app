@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
 
@@ -60,22 +60,23 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: AppColors.blue,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.ink, width: 2.5),
-          ),
+    List<Widget> parts = [
+      Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: AppColors.blue,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.ink, width: 2.5),
         ),
-        const SizedBox(width: 12),
-        Expanded(child: Label(text)),
-        if (trailing != null) trailing!,
-      ],
-    );
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Label(text)),
+    ];
+    if (trailing != null) {
+      parts.add(trailing!);
+    }
+    return Row(children: parts);
   }
 }
 
@@ -95,38 +96,44 @@ class StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color labelColor = AppColors.ink;
+    if (color == Colors.white) {
+      labelColor = AppColors.muted;
+    }
+
+    List<Widget> parts = [];
+    if (icon != null) {
+      parts.add(Icon(icon, size: 24, color: AppColors.ink));
+      parts.add(const SizedBox(height: 8));
+    }
+    parts.addAll([
+      FittedBox(
+        child: Text(
+          value,
+          style: const TextStyle(
+            fontFamily: monoFont,
+            fontSize: 30,
+            fontWeight: FontWeight.w900,
+            color: AppColors.ink,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          fontSize: 13,
+          letterSpacing: 1,
+          fontWeight: FontWeight.w700,
+          color: labelColor,
+        ),
+      ),
+    ]);
+
     return SectionCard(
       color: color,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-      child: Column(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 24, color: AppColors.ink),
-            const SizedBox(height: 8),
-          ],
-          FittedBox(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontFamily: monoFont,
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 13,
-              letterSpacing: 1,
-              fontWeight: FontWeight.w700,
-              color: color == Colors.white ? AppColors.muted : AppColors.ink,
-            ),
-          ),
-        ],
-      ),
+      child: Column(children: parts),
     );
   }
 }
@@ -147,6 +154,24 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    List<Widget> parts = [];
+    if (icon != null) {
+      parts.add(Icon(icon, size: 16, color: textColor));
+      parts.add(const SizedBox(width: 4));
+    }
+    parts.add(
+      Text(
+        text,
+        style: TextStyle(
+          fontFamily: monoFont,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1,
+          color: textColor,
+        ),
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
@@ -154,25 +179,7 @@ class Pill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.ink, width: 2),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16, color: textColor),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            style: TextStyle(
-              fontFamily: monoFont,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-              color: textColor,
-            ),
-          ),
-        ],
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: parts),
     );
   }
 }
@@ -195,13 +202,19 @@ class RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    String message = '';
+    if (tooltip != null) {
+      message = tooltip!;
+    }
+    List<BoxShadow>? shadows;
+    if (shadow) {
+      shadows = popShadow;
+    }
+
     return Tooltip(
-      message: tooltip ?? '',
+      message: message,
       child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: shadow ? popShadow : null,
-        ),
+        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: shadows),
         child: Material(
           color: Colors.white,
           shape: const CircleBorder(side: popBorder),
@@ -238,14 +251,42 @@ class PopButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
+    // grey look when it's off
+    Color background = Colors.white;
+    Color foreground = AppColors.muted;
+    List<BoxShadow>? shadows;
+    if (onPressed != null) {
+      background = color;
+      foreground = textColor;
+      shadows = popShadow;
+    }
+
+    List<Widget> parts = [];
+    if (icon != null) {
+      parts.add(Icon(icon, color: foreground));
+      parts.add(const SizedBox(width: 8));
+    }
+    parts.add(
+      Flexible(
+        child: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: foreground,
+          ),
+        ),
+      ),
+    );
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        boxShadow: enabled ? popShadow : null,
+        boxShadow: shadows,
       ),
       child: Material(
-        color: enabled ? color : Colors.white,
+        color: background,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(28),
           side: popBorder,
@@ -257,20 +298,7 @@ class PopButton extends StatelessWidget {
             height: 56,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: enabled ? textColor : AppColors.muted),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: enabled ? textColor : AppColors.muted,
-                  ),
-                ),
-              ],
+              children: parts,
             ),
           ),
         ),
@@ -293,46 +321,85 @@ class ScreenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // small text on top (if any), then the title
+    List<Widget> texts = [];
+    if (eyebrow != null) {
+      texts.add(
+        Text(
+          eyebrow!.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1,
+            color: AppColors.muted,
+          ),
+        ),
+      );
+    }
+    texts.add(
+      Text(
+        title,
+        style: const TextStyle(
+          fontSize: 38,
+          height: 1.15,
+          fontWeight: FontWeight.w900,
+          color: AppColors.ink,
+        ),
+      ),
+    );
+
+    List<Widget> parts = [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: texts,
+        ),
+      ),
+    ];
+    for (Widget action in actions) {
+      parts.add(const SizedBox(width: 12));
+      parts.add(action);
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (eyebrow != null)
-                  Text(
-                    eyebrow!.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 38,
-                    height: 1.15,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (final action in actions) ...[const SizedBox(width: 12), action],
-        ],
-      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: parts),
     );
   }
 }
 
-String peso(double amount) =>
-    '₱${amount.toStringAsFixed(amount % 1 == 0 ? 0 : 2)}';
+// 95.0 -> ₱95, 1.5 -> ₱1.50
+String peso(double amount) {
+  if (amount % 1 == 0) {
+    return '₱${amount.toStringAsFixed(0)}';
+  }
+  return '₱${amount.toStringAsFixed(2)}';
+}
 
-String grams(double value) =>
-    value % 1 == 0 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+String grams(double value) {
+  if (value % 1 == 0) {
+    return value.toStringAsFixed(0);
+  }
+  return value.toStringAsFixed(1);
+}
+
+// red text for form mistakes
+class ErrorText extends StatelessWidget {
+  const ErrorText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Color(0xFFB80000),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}

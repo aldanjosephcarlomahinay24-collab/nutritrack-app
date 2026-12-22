@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
+import '../data/days.dart';
+import '../data/game.dart';
 import '../data/meal_store.dart';
 import '../models/meal.dart';
 import '../widgets/charts.dart';
+import '../widgets/level_up.dart';
 import '../widgets/meal_tile.dart';
 import '../widgets/section_card.dart';
 import 'log_meal_screen.dart';
@@ -18,40 +21,77 @@ class FuelScreen extends StatefulWidget {
 }
 
 class _FuelScreenState extends State<FuelScreen> {
-  DateTime day = DateUtils.dateOnly(DateTime.now());
-
-  bool get _isToday => DateUtils.isSameDay(day, DateTime.now());
+  int daysBack = 0;
 
   String get _dayLabel {
-    if (_isToday) return 'Today';
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    if (DateUtils.isSameDay(day, yesterday)) return 'Yesterday';
+    if (daysBack == 0) {
+      return 'Today';
+    }
+    if (daysBack == 1) {
+      return 'Yesterday';
+    }
+    DateTime day = daysBefore(today(), daysBack);
     return '${day.month}/${day.day}';
   }
 
   void _shiftDay(int days) {
-    final next = day.add(Duration(days: days));
-    if (next.isAfter(DateTime.now())) return;
-    setState(() => day = next);
+    if (daysBack + days < 0) {
+      return; 
+    }
+    setState(() {
+      daysBack = daysBack + days;
+    });
   }
 
   Future<void> _openForm({Meal? meal, MealType? type}) async {
+    Game before = widget.store.game;
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => LogMealScreen(
-          store: widget.store,
-          meal: meal,
-          initialType: type,
-          day: day,
-        ),
+        builder: (context) {
+          return LogMealScreen(
+            store: widget.store,
+            meal: meal,
+            initialType: type,
+            day: daysBefore(today(), daysBack),
+          );
+        },
       ),
     );
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(meal == null ? 'Meal logged' : 'Meal updated')),
-      );
+      String message = 'Meal logged';
+      if (meal != null) {
+        message = 'Meal updated';
+      }
+      Game after = widget.store.game;
+      int gained = after.xp - before.xp;
+      if (gained > 0) {
+        message = '$message  +$gained XP';
+      }
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      if (after.level > before.level) {
+        showLevelUp(context, after);
+      }
     }
+  }
+
+  void _delete(Meal meal) {
+    widget.store.deleteMeal(meal.id);
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${meal.name} deleted'),
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: Colors.white,
+          onPressed: () {
+            widget.store.putMeal(meal);
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -59,10 +99,56 @@ class _FuelScreenState extends State<FuelScreen> {
     final store = widget.store;
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) {
-        final meals = store.mealsOn(day);
-        final totals = store.totalsOn(day);
-        final remaining = store.calorieGoal - totals.calories;
+      builder: (context, child) {
+        DateTime day = daysBefore(today(), daysBack);
+        List<Meal> meals = store.mealsOn(day);
+        DayTotals totals = store.totalsOn(day);
+
+        int remaining = store.profile.calorieGoal - totals.calories;
+        String remainingLabel = 'Left';
+        if (remaining < 0) {
+          remainingLabel = 'Over';
+          remaining = -remaining;
+        }
+
+        VoidCallback? onNext;
+        if (daysBack > 0) {
+          onNext = () {
+            _shiftDay(-1);
+          };
+        }
+
+        String mealsTitle = 'Meals';
+        if (daysBack == 0) {
+          mealsTitle = "Today's meals";
+        }
+
+        List<Widget> mealSection = [
+          SectionTitle(mealsTitle),
+          const SizedBox(height: 8),
+        ];
+        for (MealType type in MealType.values) {
+          List<Meal> mealsOfType = [];
+          for (Meal meal in meals) {
+            if (meal.type == type) {
+              mealsOfType.add(meal);
+            }
+          }
+          mealSection.add(
+            _MealGroup(
+              type: type,
+              meals: mealsOfType,
+              onAdd: () {
+                _openForm(type: type);
+              },
+              onEdit: (meal) {
+                _openForm(meal: meal);
+              },
+              onDelete: _delete,
+            ),
+          );
+        }
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
@@ -72,7 +158,9 @@ class _FuelScreenState extends State<FuelScreen> {
                 RoundIconButton(
                   icon: Icons.add,
                   tooltip: 'Log a meal',
-                  onPressed: () => _openForm(),
+                  onPressed: () {
+                    _openForm();
+                  },
                 ),
               ],
             ),
@@ -82,7 +170,10 @@ class _FuelScreenState extends State<FuelScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: () => _shiftDay(-1),
+                    onPressed: () {
+                      _shiftDay(1);
+                    },
+                    tooltip: 'Previous day',
                     icon: const Icon(Icons.chevron_left, size: 30),
                   ),
                   Expanded(
@@ -96,7 +187,8 @@ class _FuelScreenState extends State<FuelScreen> {
                     ),
                   ),
                   IconButton(
-                    onPressed: _isToday ? null : () => _shiftDay(1),
+                    onPressed: onNext,
+                    tooltip: 'Next day',
                     icon: const Icon(Icons.chevron_right, size: 30),
                   ),
                 ],
@@ -110,18 +202,18 @@ class _FuelScreenState extends State<FuelScreen> {
                     children: [
                       CalorieRing(
                         value: totals.calories,
-                        goal: store.calorieGoal,
+                        goal: store.profile.calorieGoal,
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           children: [
-                            _KeyValue('Goal', '${store.calorieGoal} kcal'),
-                            const SizedBox(height: 12),
                             _KeyValue(
-                              remaining >= 0 ? 'Left' : 'Over',
-                              '${remaining.abs()} kcal',
+                              'Goal',
+                              '${store.profile.calorieGoal} kcal',
                             ),
+                            const SizedBox(height: 12),
+                            _KeyValue(remainingLabel, '$remaining kcal'),
                             const SizedBox(height: 12),
                             _KeyValue('Spent', peso(totals.cost)),
                           ],
@@ -136,7 +228,7 @@ class _FuelScreenState extends State<FuelScreen> {
                         child: MacroChip(
                           label: 'Protein',
                           value: totals.protein,
-                          goal: store.proteinGoal,
+                          goal: store.profile.proteinGoal.toDouble(),
                           color: AppColors.blueSoft,
                         ),
                       ),
@@ -145,7 +237,7 @@ class _FuelScreenState extends State<FuelScreen> {
                         child: MacroChip(
                           label: 'Carbs',
                           value: totals.carbs,
-                          goal: store.carbsGoal,
+                          goal: store.profile.carbsGoal.toDouble(),
                           color: AppColors.blueMid,
                         ),
                       ),
@@ -154,7 +246,7 @@ class _FuelScreenState extends State<FuelScreen> {
                         child: MacroChip(
                           label: 'Fat',
                           value: totals.fat,
-                          goal: store.fatGoal,
+                          goal: store.profile.fatGoal.toDouble(),
                           color: AppColors.blueLight,
                         ),
                       ),
@@ -172,7 +264,7 @@ class _FuelScreenState extends State<FuelScreen> {
                   const SizedBox(height: 18),
                   HistoryChart(
                     values: store.calorieHistory(14),
-                    endDay: DateTime.now(),
+                    endDay: today(),
                   ),
                 ],
               ),
@@ -181,18 +273,7 @@ class _FuelScreenState extends State<FuelScreen> {
             SectionCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SectionTitle(_isToday ? "Today's meals" : 'Meals'),
-                  const SizedBox(height: 8),
-                  for (final type in MealType.values)
-                    _MealGroup(
-                      type: type,
-                      meals: meals.where((m) => m.type == type).toList(),
-                      onAdd: () => _openForm(type: type),
-                      onEdit: (meal) => _openForm(meal: meal),
-                      onDelete: (meal) => store.deleteMeal(meal.id),
-                    ),
-                ],
+                children: mealSection,
               ),
             ),
           ],
@@ -254,57 +335,65 @@ class _MealGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kcal = meals.fold(0, (sum, m) => sum + m.calories);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
+    int kcal = 0;
+    for (Meal meal in meals) {
+      kcal = kcal + meal.calories;
+    }
+
+    List<Widget> rows = [
+      Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: AppColors.blue,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.ink, width: 2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                type.label,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '$kcal kcal',
-                style: const TextStyle(
-                  fontFamily: monoFont,
-                  fontSize: 15,
-                  color: AppColors.muted,
-                ),
-              ),
-              const Spacer(),
-              RoundIconButton(
-                icon: Icons.add,
-                tooltip: 'Add ${type.label.toLowerCase()}',
-                size: 38,
-                shadow: false,
-                onPressed: onAdd,
-              ),
-            ],
-          ),
-          for (final meal in meals)
-            MealTile(
-              meal: meal,
-              onEdit: () => onEdit(meal),
-              onDelete: () => onDelete(meal),
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: AppColors.blue,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.ink, width: 2),
             ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            mealTypeLabel(type),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '$kcal kcal',
+            style: const TextStyle(
+              fontFamily: monoFont,
+              fontSize: 15,
+              color: AppColors.muted,
+            ),
+          ),
+          const Spacer(),
+          RoundIconButton(
+            icon: Icons.add,
+            tooltip: 'Add ${mealTypeLabel(type).toLowerCase()}',
+            size: 38,
+            shadow: false,
+            onPressed: onAdd,
+          ),
         ],
       ),
+    ];
+    for (Meal meal in meals) {
+      rows.add(
+        MealTile(
+          meal: meal,
+          onEdit: () {
+            onEdit(meal);
+          },
+          onDelete: () {
+            onDelete(meal);
+          },
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(children: rows),
     );
   }
 }
